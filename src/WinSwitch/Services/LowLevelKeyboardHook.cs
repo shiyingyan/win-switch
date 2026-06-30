@@ -5,25 +5,6 @@ using WinSwitch.Interop;
 
 namespace WinSwitch.Services;
 
-internal static class DebugLog
-{
-    public static bool Enabled { get; set; } = true;
-
-    private static readonly string LogPath = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinSwitch", "debug.log");
-
-    public static void Log(string msg)
-    {
-        if (!Enabled) return;
-        try
-        {
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(LogPath)!);
-            System.IO.File.AppendAllText(LogPath, $"{DateTime.Now:HH:mm:ss.fff} [tid={Environment.CurrentManagedThreadId}] {msg}\n");
-        }
-        catch { }
-    }
-}
-
 public sealed class LowLevelKeyEventArgs : EventArgs
 {
     public uint VirtualKey { get; }
@@ -73,32 +54,46 @@ public sealed class LowLevelKeyboardHook : IDisposable
 
     private void Run()
     {
-        _threadId = User32.GetCurrentThreadId();
-        DebugLog.Log($"Hook thread started, tid={_threadId}");
-        var hMod = Kernel32.GetModuleHandle(null);
-        _hookId = User32.SetWindowsHookEx(User32.WH_KEYBOARD_LL, _proc!, hMod, 0);
-
-        if (_hookId == IntPtr.Zero)
+        try
         {
-            int err = Marshal.GetLastWin32Error();
-            DebugLog.Log($"SetWindowsHookEx FAILED, err={err}");
+            _threadId = User32.GetCurrentThreadId();
+            DebugLog.Log($"Hook thread started, tid={_threadId}");
+            var hMod = Kernel32.GetModuleHandle(null);
+            _hookId = User32.SetWindowsHookEx(User32.WH_KEYBOARD_LL, _proc!, hMod, 0);
+
+            if (_hookId == IntPtr.Zero)
+            {
+                int err = Marshal.GetLastWin32Error();
+                DebugLog.Log($"SetWindowsHookEx FAILED, err={err}");
+                _running = false;
+                return;
+            }
+            DebugLog.Log($"Hook installed, hookId={_hookId}");
+
+            // Message pump — low-level hook callbacks are delivered here.
+            while (_running)
+            {
+                var ret = User32.GetMessage(out var msg, IntPtr.Zero, 0, 0);
+                if (ret <= 0) { DebugLog.Log($"GetMessage returned {ret}, exiting pump"); break; }
+                User32.TranslateMessage(ref msg);
+                User32.DispatchMessage(ref msg);
+            }
+        }
+        catch (Exception ex)
+        {
+            DebugLog.LogException("HookThread", ex);
+        }
+        finally
+        {
+            if (_hookId != IntPtr.Zero)
+            {
+                User32.UnhookWindowsHookEx(_hookId);
+                _hookId = IntPtr.Zero;
+                DebugLog.Log("Hook uninstalled");
+            }
             _running = false;
-            return;
+            DebugLog.Log("Hook thread exited");
         }
-        DebugLog.Log($"Hook installed, hookId={_hookId}");
-
-        // Message pump — low-level hook callbacks are delivered here.
-        while (_running)
-        {
-            var ret = User32.GetMessage(out var msg, IntPtr.Zero, 0, 0);
-            if (ret <= 0) { DebugLog.Log($"GetMessage returned {ret}, exiting pump"); break; }
-            User32.TranslateMessage(ref msg);
-            User32.DispatchMessage(ref msg);
-        }
-
-        User32.UnhookWindowsHookEx(_hookId);
-        _hookId = IntPtr.Zero;
-        DebugLog.Log("Hook uninstalled");
     }
 
     private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)

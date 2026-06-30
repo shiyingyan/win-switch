@@ -72,4 +72,13 @@ public static class Strings
 
     // --- Help ---
     public static string HelpTitle => Get("WinSwitch — Usage Guide", "WinSwitch — 使用指南");
+
+    // --- Error Messages ---
+    public static string StartupFailed =>
+        Get("WinSwitch failed to start.\n\nError: {0}\n\nDetails saved to debug.log.",
+            "WinSwitch 启动失败。\n\n错误：{0}\n\n详情已保存至 debug.log。");
+
+    public static string UnexpectedError =>
+        Get("An unexpected error occurred. WinSwitch will close.\n\nError: {0}",
+            "发生意外错误，WinSwitch 将关闭。\n\n错误：{0}");
 }

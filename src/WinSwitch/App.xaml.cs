@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using Application = System.Windows.Application;
 using WinSwitch.Core.Models;
@@ -23,7 +24,25 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        base.OnStartup(e);
+        // Register global exception handlers before anything else.
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+
+        try
+        {
+            base.OnStartup(e);
+            StartupCore();
+        }
+        catch (Exception ex)
+        {
+            HandleStartupFailure(ex);
+        }
+    }
+
+    private void StartupCore()
+    {
+        DebugLog.Log($"Starting WinSwitch — process arch: {RuntimeInformation.ProcessArchitecture}, OS arch: {RuntimeInformation.OSArchitecture}");
 
         _singleInstance = new SingleInstanceGuard();
         if (!_singleInstance.TryAcquire())
@@ -74,6 +93,41 @@ public partial class App : Application
         _hook.Start();
         DebugLog.Log("App.OnStartup complete — hook started");
         _tray.ShowNotification(Strings.AppName, Strings.TrayStarted);
+    }
+
+    private void HandleStartupFailure(Exception ex)
+    {
+        DebugLog.LogException("Startup", ex);
+
+        string message = string.Format(Strings.StartupFailed, ex.Message);
+        System.Windows.MessageBox.Show(message, "WinSwitch — Error", MessageBoxButton.OK, MessageBoxImage.Error);
+
+        Shutdown(1);
+    }
+
+    private void OnDispatcherUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
+    {
+        DebugLog.LogException("Dispatcher", e.Exception);
+
+        string message = string.Format(Strings.UnexpectedError, e.Exception.Message);
+        System.Windows.MessageBox.Show(message, "WinSwitch — Error", MessageBoxButton.OK, MessageBoxImage.Error);
+
+        e.Handled = true;
+        Shutdown(1);
+    }
+
+    private static void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        if (e.ExceptionObject is Exception ex)
+            DebugLog.LogException("AppDomain", ex);
+        else
+            DebugLog.Log($"AppDomain unhandled exception (non-Exception): {e.ExceptionObject}");
+    }
+
+    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        DebugLog.LogException("UnobservedTask", e.Exception);
+        e.SetObserved();
     }
 
     private void OpenSettings()
