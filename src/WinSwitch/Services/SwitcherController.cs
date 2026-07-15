@@ -49,7 +49,11 @@ public sealed class SwitcherController
         var fgName = WindowEnumerationService.GetForegroundProcessName();
         if (fgName != null) _mru.Promote(fgName);
 
-        _apps = SortByMru(_enumeration.EnumerateApps());
+        var enumerated = _enumeration.EnumerateApps();
+        foreach (var app in enumerated)
+            _mru.EnsureTracked(app.Key);
+
+        _apps = SortByMru(enumerated);
         DebugLog.Log($"Show: apps.Count={_apps.Count}");
         if (_apps.Count == 0) return;
 
@@ -66,6 +70,15 @@ public sealed class SwitcherController
         _state.Move(direction);
         DebugLog.Log($"Cycle: idx={_state.SelectedIndex}");
         SelectionChanged?.Invoke(this, new SwitcherSelectionEventArgs { SelectedIndex = _state.SelectedIndex });
+    }
+
+    /// <summary>Set the selected index to <paramref name="index"/> and immediately dismiss (activate the target).</summary>
+    public void SelectAndDismiss(int index)
+    {
+        if (!_state.IsActive) return;
+        _state.SetSelectedIndex(index);
+        DebugLog.Log($"SelectAndDismiss: idx={_state.SelectedIndex}");
+        Dismiss();
     }
 
     public void Dismiss()

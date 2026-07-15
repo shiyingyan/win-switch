@@ -64,4 +64,30 @@ public class SwitcherStateTests
         s.Move(SwitcherDirection.Forward);
         s.SelectedIndex.Should().Be(0);
     }
+
+    [Fact]
+    public void SetSelectedIndex_changes_selected_index()
+    {
+        var s = new SwitcherState();
+        s.Open(count: 5, initialIndex: 1);
+        s.SetSelectedIndex(3);
+        s.SelectedIndex.Should().Be(3);
+    }
+
+    [Fact]
+    public void SetSelectedIndex_wraps_around()
+    {
+        var s = new SwitcherState();
+        s.Open(count: 3, initialIndex: 0);
+        s.SetSelectedIndex(5); // 5 % 3 = 2
+        s.SelectedIndex.Should().Be(2);
+    }
+
+    [Fact]
+    public void SetSelectedIndex_does_nothing_when_inactive()
+    {
+        var s = new SwitcherState();
+        s.SetSelectedIndex(2);
+        s.SelectedIndex.Should().Be(0);
+    }
 }

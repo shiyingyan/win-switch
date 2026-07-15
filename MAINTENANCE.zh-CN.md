@@ -123,6 +123,20 @@ dotnet publish src/WinSwitch/WinSwitch.csproj -c Release -r win-arm64 --self-con
 
 `publish/` 目录已被 `.gitignore` 忽略，不应提交构建产物。如需分发，使用 GitHub Release 附加二进制文件。
 
+自动打包脚本publish.ps1
+使用方法：
+```
+# Publish all 3 platforms          
+\publish.ps1   
+
+# Publish only one platform  
+\publish.ps1 -Rid win-x64
+
+# Use existing build output (skip dotnet publish)       
+.\publish.ps1 -SkipBuild 
+```
+
+
 ### 版本号
 
 版本号集中在 `Directory.Build.props` 的 `<Version>` 节点，发布前更新即可：

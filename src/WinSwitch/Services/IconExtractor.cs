@@ -13,11 +13,19 @@ namespace WinSwitch.Services;
 public sealed class IconExtractor
 {
     private readonly ConcurrentDictionary<string, ImageSource?> _cache = new();
+    private const int MaxCacheSize = 128;
 
     public ImageSource? GetIcon(string? processPath)
     {
         if (string.IsNullOrEmpty(processPath)) return null;
-        return _cache.GetOrAdd(processPath, Load);
+        var result = _cache.GetOrAdd(processPath, Load);
+
+        if (_cache.Count > MaxCacheSize)
+        {
+            _cache.Clear();
+            _cache.TryAdd(processPath, result);
+        }
+        return result;
     }
 
     private static ImageSource? Load(string path)

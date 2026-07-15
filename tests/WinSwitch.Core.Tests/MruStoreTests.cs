@@ -59,4 +59,44 @@ public class MruStoreTests
         mru.Order.Should().HaveCount(3);
         mru.Order.Should().NotContain("a"); // oldest evicted
     }
+
+    [Fact]
+    public void EnsureTracked_adds_new_key_at_end_without_promoting()
+    {
+        var mru = new MruStore();
+        mru.Promote("a");
+        mru.Promote("b"); // order: b, a
+        mru.EnsureTracked("c");
+        mru.Order.Should().Equal(new[] { "b", "a", "c" });
+        mru.Rank("c").Should().Be(2);
+    }
+
+    [Fact]
+    public void EnsureTracked_does_nothing_for_existing_key()
+    {
+        var mru = new MruStore();
+        mru.Promote("a");
+        mru.Promote("b"); // order: b, a
+        mru.EnsureTracked("a");
+        mru.Order.Should().Equal(new[] { "b", "a" });
+        mru.Rank("a").Should().Be(1);
+    }
+
+    [Fact]
+    public void EnsureTracked_ignores_empty_key()
+    {
+        var mru = new MruStore();
+        mru.EnsureTracked("");
+        mru.Order.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void EnsureTracked_respects_max_items()
+    {
+        var mru = new MruStore(maxItems: 3);
+        mru.Promote("a"); mru.Promote("b"); mru.Promote("c"); // full: c, b, a
+        mru.EnsureTracked("d"); // added at end then evicted (oldest = d)
+        mru.Order.Should().HaveCount(3);
+        mru.Order.Should().NotContain("d");
+    }
 }

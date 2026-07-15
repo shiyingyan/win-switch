@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -10,6 +11,9 @@ namespace WinSwitch.Services;
 /// <summary>Enumerates top-level switchable windows and groups them into apps (macOS-style).</summary>
 public sealed class WindowEnumerationService
 {
+    private static readonly ConcurrentDictionary<int, (string name, string? path, long ticks)> _processCache = new();
+    private const int ProcessCacheTtlMs = 5000;
+
     private readonly int _ownPid = Environment.ProcessId;
     private readonly VirtualDesktopService _desktop;
 
@@ -132,11 +136,16 @@ public sealed class WindowEnumerationService
     public static (string name, string? path) GetProcessInfo(int pid)
     {
         if (pid <= 0) return ("", null);
+
+        long now = Environment.TickCount64;
+        if (_processCache.TryGetValue(pid, out var cached) && (now - cached.ticks) < ProcessCacheTtlMs)
+            return (cached.name, cached.path);
+
         string? path = null;
         string name = "";
         try
         {
-            var p = Process.GetProcessById(pid);
+            using var p = Process.GetProcessById(pid);
             name = p.ProcessName;
             try { path = p.MainModule?.FileName; }
             catch { path = QueryFullProcessImageName((uint)pid); }
@@ -145,6 +154,8 @@ public sealed class WindowEnumerationService
         {
             path = QueryFullProcessImageName((uint)pid);
         }
+
+        _processCache[pid] = (name, path, now);
         return (name, path);
     }
 

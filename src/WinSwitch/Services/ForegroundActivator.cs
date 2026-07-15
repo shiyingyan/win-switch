@@ -13,38 +13,46 @@ public sealed class ForegroundActivator
     {
         if (hwnd == IntPtr.Zero || !User32.IsWindow(hwnd)) return;
 
-        User32.AllowSetForegroundWindow(User32.ASFW_ANY);
-
         if (User32.IsIconic(hwnd))
             User32.ShowWindow(hwnd, User32.SW_RESTORE);
 
+        // Direct attempt — usually works because the user just generated keyboard input.
         if (User32.SetForegroundWindow(hwnd) && User32.GetForegroundWindow() == hwnd)
             return;
 
+        // Fallback: attach our thread to the current foreground window's thread to
+        // inherit its foreground right, then call SetForegroundWindow on the target.
         try
         {
-            uint targetThread = User32.GetWindowThreadProcessId(hwnd, out _);
             uint ourThread = User32.GetCurrentThreadId();
+            IntPtr fg = User32.GetForegroundWindow();
+            uint fgThread = (fg != IntPtr.Zero) ? User32.GetWindowThreadProcessId(fg, out _) : 0;
+            uint targetThread = User32.GetWindowThreadProcessId(hwnd, out _);
 
-            if (targetThread != 0 && ourThread != targetThread)
+            bool attachedToFg = false;
+            bool attachedToTarget = false;
+
+            if (fgThread != 0 && fgThread != ourThread)
+                attachedToFg = User32.AttachThreadInput(ourThread, fgThread, true);
+
+            if (targetThread != 0 && targetThread != ourThread && targetThread != fgThread)
+                attachedToTarget = User32.AttachThreadInput(ourThread, targetThread, true);
+
+            try
             {
-                User32.AttachThreadInput(ourThread, targetThread, true);
-                try
-                {
-                    User32.BringWindowToTop(hwnd);
-                    User32.SetForegroundWindow(hwnd);
-                }
-                finally
-                {
-                    User32.AttachThreadInput(ourThread, targetThread, false);
-                }
-            }
-            else
-            {
+                User32.BringWindowToTop(hwnd);
                 User32.SetForegroundWindow(hwnd);
             }
+            finally
+            {
+                if (attachedToTarget) User32.AttachThreadInput(ourThread, targetThread, false);
+                if (attachedToFg) User32.AttachThreadInput(ourThread, fgThread, false);
+            }
         }
-        catch { /* best effort */ }
+        catch (Exception ex)
+        {
+            DebugLog.LogException("ForegroundActivator.Activate", ex);
+        }
     }
 
     /// <summary>

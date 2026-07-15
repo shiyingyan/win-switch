@@ -77,6 +77,7 @@ public partial class App : Application
         _switcher.Opened += (_, ea) => _overlay.ShowOverlay(ea.Apps, ea.SelectedIndex);
         _switcher.SelectionChanged += (_, ea) => _overlay.UpdateSelection(ea.SelectedIndex);
         _switcher.Closed += (_, _) => _overlay.Dismiss();
+        _overlay.IconClicked += (_, idx) => Dispatcher.BeginInvoke(new Action(() => _switcher!.SelectAndDismiss(idx)));
 
         _hook = new LowLevelKeyboardHook();
         _detector = new KeyboardSequenceDetector(_hook);

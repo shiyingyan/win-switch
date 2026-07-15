@@ -13,7 +13,8 @@
     <Window.Resources>
         <DataTemplate x:Key="AppIconTemplate">
             <Border x:Name="ItemBorder" Width="72" Height="72" CornerRadius="14" Margin="6,0"
-                    Background="Transparent" RenderTransformOrigin="0.5,0.5">
+                    Background="Transparent" RenderTransformOrigin="0.5,0.5"
+                    PreviewMouseLeftButtonDown="ItemBorder_PreviewMouseLeftButtonDown">
                 <Border.RenderTransform>
                     <ScaleTransform ScaleX="1" ScaleY="1"/>
                 </Border.RenderTransform>

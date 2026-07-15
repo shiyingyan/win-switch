@@ -29,6 +29,13 @@ public sealed class SwitcherState
         TabCount++;
     }
 
+    /// <summary>Set the selected index directly (used for mouse-click selection).</summary>
+    public void SetSelectedIndex(int index)
+    {
+        if (!IsActive || Count == 0) return;
+        SelectedIndex = Wrap(index, Count);
+    }
+
     /// <summary>Close and return the selected index (or -1 if not active).</summary>
     public int Close()
     {

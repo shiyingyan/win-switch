@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using WinSwitch.Core.Models;
@@ -13,6 +14,9 @@ public partial class SwitcherOverlayView : Window
     private readonly SwitcherViewModel _vm;
     private IReadOnlyList<AppEntry> _apps = Array.Empty<AppEntry>();
     private SwitcherMode _mode = SwitcherMode.IconRow;
+
+    /// <summary>Raised when the user clicks an app icon. The argument is the app index.</summary>
+    public event EventHandler<int>? IconClicked;
 
     public SwitcherMode Mode
     {
@@ -96,6 +100,19 @@ public partial class SwitcherOverlayView : Window
         var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(90));
         fade.Completed += (_, _) => { Hide(); ThumbnailImage.Source = null; };
         Root.BeginAnimation(OpacityProperty, fade);
+    }
+
+    private void ItemBorder_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is AppItem item)
+        {
+            int index = _vm.Apps.IndexOf(item);
+            if (index >= 0)
+            {
+                DebugLog.Log($"Overlay: icon clicked idx={index}");
+                IconClicked?.Invoke(this, index);
+            }
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)

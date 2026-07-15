@@ -24,6 +24,21 @@ public sealed class MruStore
         if (_keys.Count > _maxItems) _keys.RemoveRange(_maxItems, _keys.Count - _maxItems);
     }
 
+    /// <summary>
+    /// Add <paramref name="key"/> at the end of the MRU if not already tracked,
+    /// without promoting it to the front. Ensures all enumerated apps have a rank
+    /// so they sort by Z-order fallback rather than int.MaxValue.
+    /// </summary>
+    public void EnsureTracked(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return;
+        if (!_keys.Contains(key))
+        {
+            _keys.Add(key);
+            if (_keys.Count > _maxItems) _keys.RemoveRange(_maxItems, _keys.Count - _maxItems);
+        }
+    }
+
     /// <summary>The previous (second-most-recent) app key, or null if fewer than 2 are tracked.</summary>
     public string? Previous() => _keys.Count >= 2 ? _keys[1] : null;
 
