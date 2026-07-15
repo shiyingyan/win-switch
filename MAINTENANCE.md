@@ -123,6 +123,19 @@ The output is a self-contained exe (~145MB) — users do not need to install the
 
 The `publish/` directory is gitignored; do not commit build artifacts. For distribution, attach binaries to a GitHub Release.
 
+Auto publishing script: publish.ps1
+usage：
+```
+# Publish all 3 platforms          
+\publish.ps1   
+
+# Publish only one platform  
+\publish.ps1 -Rid win-x64
+
+# Use existing build output (skip dotnet publish)       
+.\publish.ps1 -SkipBuild 
+```
+
 ### Versioning
 
 The version is centralized in `Directory.Build.props` under `<Version>`. Update it before a release:
