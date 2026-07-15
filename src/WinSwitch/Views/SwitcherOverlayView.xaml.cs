@@ -14,6 +14,7 @@ public partial class SwitcherOverlayView : Window
     private readonly SwitcherViewModel _vm;
     private IReadOnlyList<AppEntry> _apps = Array.Empty<AppEntry>();
     private SwitcherMode _mode = SwitcherMode.IconRow;
+    private bool _dismissing;
 
     /// <summary>Raised when the user clicks an app icon. The argument is the app index.</summary>
     public event EventHandler<int>? IconClicked;
@@ -38,6 +39,7 @@ public partial class SwitcherOverlayView : Window
 
     public void ShowOverlay(IReadOnlyList<AppEntry> apps, int selectedIndex)
     {
+        _dismissing = false;
         DebugLog.Log($"ShowOverlay: apps={apps.Count} idx={selectedIndex} mode={_mode}");
         _apps = apps;
         _vm.Open(apps, selectedIndex);
@@ -97,8 +99,9 @@ public partial class SwitcherOverlayView : Window
 
     public void Dismiss()
     {
+        _dismissing = true;
         var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(90));
-        fade.Completed += (_, _) => { Hide(); ThumbnailImage.Source = null; };
+        fade.Completed += (_, _) => { if (_dismissing) { Hide(); ThumbnailImage.Source = null; } };
         Root.BeginAnimation(OpacityProperty, fade);
     }
 

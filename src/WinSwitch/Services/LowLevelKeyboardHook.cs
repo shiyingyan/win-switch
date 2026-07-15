@@ -35,6 +35,8 @@ public sealed class LowLevelKeyboardHook : IDisposable
     private Thread? _thread;
     private uint _threadId;
     private volatile bool _running;
+    private System.Threading.Timer? _watchdog;
+    private const int WatchdogIntervalMs = 2000;
 
     public bool IsRunning => _running && _hookId != IntPtr.Zero;
 
@@ -70,11 +72,20 @@ public sealed class LowLevelKeyboardHook : IDisposable
             }
             DebugLog.Log($"Hook installed, hookId={_hookId}");
 
+            _watchdog = new System.Threading.Timer(_ =>
+                User32.PostThreadMessage(_threadId, User32.WM_USER, IntPtr.Zero, IntPtr.Zero),
+                null, WatchdogIntervalMs, WatchdogIntervalMs);
+
             // Message pump — low-level hook callbacks are delivered here.
             while (_running)
             {
                 var ret = User32.GetMessage(out var msg, IntPtr.Zero, 0, 0);
                 if (ret <= 0) { DebugLog.Log($"GetMessage returned {ret}, exiting pump"); break; }
+                if (msg.message == User32.WM_USER)
+                {
+                    ReinstallHook();
+                    continue;
+                }
                 User32.TranslateMessage(ref msg);
                 User32.DispatchMessage(ref msg);
             }
@@ -85,6 +96,8 @@ public sealed class LowLevelKeyboardHook : IDisposable
         }
         finally
         {
+            _watchdog?.Dispose();
+            _watchdog = null;
             if (_hookId != IntPtr.Zero)
             {
                 User32.UnhookWindowsHookEx(_hookId);
@@ -94,6 +107,15 @@ public sealed class LowLevelKeyboardHook : IDisposable
             _running = false;
             DebugLog.Log("Hook thread exited");
         }
+    }
+
+    private void ReinstallHook()
+    {
+        if (_hookId != IntPtr.Zero)
+            User32.UnhookWindowsHookEx(_hookId);
+        var hMod = Kernel32.GetModuleHandle(null);
+        _hookId = User32.SetWindowsHookEx(User32.WH_KEYBOARD_LL, _proc!, hMod, 0);
+        DebugLog.Log($"Hook reinstalled, hookId={_hookId}");
     }
 
     private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)

@@ -14,6 +14,8 @@ internal static partial class User32
 
     public const uint VK_SHIFT = 0x10;
     public const uint VK_CONTROL = 0x11;
+    public const uint VK_LCONTROL = 0xA2;
+    public const uint VK_RCONTROL = 0xA3;
     public const uint VK_MENU = 0x12;       // Alt
     public const uint VK_LMENU = 0xA4;
     public const uint VK_RMENU = 0xA5;
@@ -56,6 +58,7 @@ internal static partial class User32
     public static extern uint GetCurrentThreadId();
 
     public const uint WM_QUIT = 0x0012;
+    public const uint WM_USER = 0x0400;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct KBDLLHOOKSTRUCT

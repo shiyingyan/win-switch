@@ -19,6 +19,7 @@ public sealed class KeyboardSequenceDetector
 
     private bool _altDown;
     private bool _shiftDown;
+    private bool _ctrlDown;
     private bool _inAppSwitcher;
     private bool _inSameAppSwitcher;
     private int _tabCount;
@@ -69,6 +70,12 @@ public sealed class KeyboardSequenceDetector
             return;
         }
 
+        if (e.VirtualKey == User32.VK_CONTROL || e.VirtualKey == User32.VK_LCONTROL || e.VirtualKey == User32.VK_RCONTROL)
+        {
+            _ctrlDown = true;
+            return;
+        }
+
         if (e.VirtualKey == User32.VK_TAB && _altDown && InterceptAltTab)
         {
             e.Handled = true; // suppress the system switcher
@@ -90,7 +97,7 @@ public sealed class KeyboardSequenceDetector
         }
 
         // Arrow keys: Left = backward, Right = forward (no Shift needed)
-        if (_altDown && InterceptAltTab && (e.VirtualKey == User32.VK_LEFT || e.VirtualKey == User32.VK_RIGHT))
+        if (_altDown && !_shiftDown && !_ctrlDown && InterceptAltTab && (e.VirtualKey == User32.VK_LEFT || e.VirtualKey == User32.VK_RIGHT))
         {
             e.Handled = true;
             _suppressAltUp = true;
@@ -173,6 +180,13 @@ public sealed class KeyboardSequenceDetector
         {
             if (!e.IsInjected)
                 _shiftDown = false;
+            return;
+        }
+
+        if (e.VirtualKey == User32.VK_CONTROL || e.VirtualKey == User32.VK_LCONTROL || e.VirtualKey == User32.VK_RCONTROL)
+        {
+            if (!e.IsInjected)
+                _ctrlDown = false;
             return;
         }
     }
