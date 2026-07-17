@@ -1,39 +1,43 @@
+using System.Windows.Threading;
 using WinSwitch.Core.Mru;
 using WinSwitch.Interop;
 
 namespace WinSwitch.Services;
 
 /// <summary>
-/// Tracks foreground window changes via SetWinEventHook(EVENT_SYSTEM_FOREGROUND)
-/// and maintains the MRU order of applications in <see cref="MruStore"/>.
-/// Callbacks arrive on the UI thread (WINEVENT_OUTOFCONTEXT + the dispatcher pump).
+/// Tracks foreground window changes by polling GetForegroundWindow on a dispatcher
+/// timer and maintains the MRU order of applications in <see cref="MruStore"/>.
 /// </summary>
 public sealed class ForegroundTracker : IDisposable
 {
     private readonly MruStore _mru;
     private readonly int _ownPid = Environment.ProcessId;
-    private User32.WinEventDelegate? _proc;
-    private IntPtr _hook;
+    private string? _lastForegroundName;
+    private DispatcherTimer? _timer;
 
     public ForegroundTracker(MruStore mru) => _mru = mru;
 
     public void Start()
     {
-        _proc = OnForegroundChanged;
-        _hook = User32.SetWinEventHook(
-            User32.EVENT_SYSTEM_FOREGROUND, User32.EVENT_SYSTEM_FOREGROUND,
-            IntPtr.Zero, _proc, 0, 0, User32.WINEVENT_OUTOFCONTEXT);
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _timer.Tick += OnTimerTick;
+        _timer.Start();
+        DebugLog.Log("ForegroundTracker.Start: polling timer started (400ms)");
     }
 
-    private void OnForegroundChanged(IntPtr hWinEventHook, uint eMin, uint eMax, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
+    private void OnTimerTick(object? sender, EventArgs e)
     {
-        if (hwnd == IntPtr.Zero || idObject != 0 || idChild != 0) return;
-        User32.GetWindowThreadProcessId(hwnd, out uint pid);
-        if ((int)pid == _ownPid) return; // ignore our overlay / settings window
+        var fg = User32.GetForegroundWindow();
+        if (fg == IntPtr.Zero) return;
+        User32.GetWindowThreadProcessId(fg, out uint pid);
+        if ((int)pid == _ownPid) return;
 
         var (name, _) = WindowEnumerationService.GetProcessInfo((int)pid);
-        if (!string.IsNullOrEmpty(name))
-            _mru.Promote(name);
+        if (string.IsNullOrEmpty(name) || name == _lastForegroundName) return;
+
+        _lastForegroundName = name;
+        _mru.Promote(name);
+        DebugLog.Log($"ForegroundTracker: promoted '{name}' (pid={pid})");
     }
 
     /// <summary>Seed the MRU with the current foreground app.</summary>
@@ -42,14 +46,23 @@ public sealed class ForegroundTracker : IDisposable
         var fg = User32.GetForegroundWindow();
         if (fg == IntPtr.Zero) return;
         User32.GetWindowThreadProcessId(fg, out uint pid);
+        if ((int)pid == _ownPid) return;
         var (name, _) = WindowEnumerationService.GetProcessInfo((int)pid);
-        if (!string.IsNullOrEmpty(name)) _mru.Promote(name);
+        if (!string.IsNullOrEmpty(name))
+        {
+            _lastForegroundName = name;
+            _mru.Promote(name);
+            DebugLog.Log($"ForegroundTracker.SeedCurrent: '{name}' (pid={pid})");
+        }
     }
 
     public void Dispose()
     {
-        if (_hook != IntPtr.Zero) User32.UnhookWinEvent(_hook);
-        _hook = IntPtr.Zero;
-        _proc = null;
+        if (_timer != null)
+        {
+            _timer.Stop();
+            _timer.Tick -= OnTimerTick;
+            _timer = null;
+        }
     }
 }
